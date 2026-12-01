@@ -1022,8 +1022,14 @@
     if (energy < 0.004) return;
     var mx = cx * w, my = cy * h;
     var ox = (w % GAP) / 2, oy = (h % GAP) / 2;
-    for (var y = oy; y <= h; y += GAP) {
-      for (var x = ox; x <= w; x += GAP) {
+    // Only the grid cells within reach of the glow can ever be visible —
+    // skip the rest of the canvas instead of testing every dot on screen.
+    var left = Math.max(ox, mx - REACH), right = Math.min(w, mx + REACH);
+    var top = Math.max(oy, my - REACH), bottom = Math.min(h, my + REACH);
+    var xStart = ox + Math.floor((left - ox) / GAP) * GAP;
+    var yStart = oy + Math.floor((top - oy) / GAP) * GAP;
+    for (var y = yStart; y <= bottom; y += GAP) {
+      for (var x = xStart; x <= right; x += GAP) {
         var dx = x - mx, dy = y - my;
         var d = Math.sqrt(dx * dx + dy * dy);
         var k = d < REACH ? (1 - d / REACH) : 0;
@@ -1048,13 +1054,21 @@
     return { x: 0.58 + Math.sin(a) * 0.24, y: 0.42 + Math.sin(b) * 0.16 };
   }
 
+  // Eases scale with elapsed time rather than frame count, so the motion
+  // reads the same on a 60Hz and a 120Hz display (and doesn't lurch after
+  // the tab was backgrounded and rAF paused for a while).
+  var lastTs = 0;
   function tick(ts) {
+    var dt = lastTs ? Math.min(ts - lastTs, 50) : 16.6667;
+    lastTs = ts;
+    var f = dt / 16.6667;
     var target = hovering ? { x: hx, y: hy } : idleTarget(ts);
     var targetEnergy = hovering ? 1 : 0.26;
-    var rate = hovering ? 0.14 : 0.035;
-    cx += (target.x - cx) * rate;
-    cy += (target.y - cy) * rate;
-    energy += (targetEnergy - energy) * 0.05;
+    var posRate = 1 - Math.pow(1 - (hovering ? 0.14 : 0.035), f);
+    var energyRate = 1 - Math.pow(1 - 0.05, f);
+    cx += (target.x - cx) * posRate;
+    cy += (target.y - cy) * posRate;
+    energy += (targetEnergy - energy) * energyRate;
     desk.style.setProperty("--mx", cx * 100 + "%");
     desk.style.setProperty("--my", cy * 100 + "%");
     desk.style.setProperty("--px", (cx - 0.5) * 20);
