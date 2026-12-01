@@ -116,6 +116,17 @@
       "apply.doneTitle": "Thank you. Your enquiry has been submitted.",
       "apply.doneBody": "We will be in touch at your Scarletmail address.",
 
+      "nav.research": "Research",
+      "desk.soon": "Coming Soon · Spring 2027",
+      "desk.t": "The China Desk.",
+      "desk.d": "Member-written research on Chinese markets — initiations, sector maps, and primers. Every piece carries its author's name.",
+      "desk.cta": "Get notified",
+
+      "news.t": "One email per week. Markets, events, nothing else.",
+      "news.d": "Not ready to apply? Leave an email and follow along.",
+      "news.cta": "Subscribe",
+      "news.done": "Subscribed. Talk soon.",
+
       "footer.uni": "Rutgers University–New Brunswick",
       "footer.follow": "Official Channels",
       "footer.disclaimer": "An independent student organization at Rutgers University."
@@ -227,6 +238,17 @@
       "apply.alt": "或打开 Google 表单填写",
       "apply.doneTitle": "感谢，你的申请已提交。",
       "apply.doneBody": "我们会通过你的 Scarletmail 邮箱与你联系。",
+
+      "nav.research": "研究",
+      "desk.soon": "即将上线 · 2027 春季",
+      "desk.t": "中国研究席。",
+      "desk.d": "由成员撰写的中国市场研究 — 首次覆盖、行业图谱与入门笔记，每一篇都有作者署名。",
+      "desk.cta": "上线时通知我",
+
+      "news.t": "每周一封邮件：市场、活动，仅此而已。",
+      "news.d": "还没想好申请？留个邮箱先跟着看。",
+      "news.cta": "订阅",
+      "news.done": "已订阅，回头见。",
 
       "footer.uni": "罗格斯大学新布朗斯维克校区",
       "footer.follow": "官方渠道",
@@ -965,4 +987,107 @@
   }
 
   applyLang(readLang());
+})();
+
+/* ---------- 05 The China Desk: dot field that wakes under the cursor ---------- */
+(function () {
+  "use strict";
+  var desk = document.querySelector(".desk");
+  var host = desk && desk.querySelector(".desk__bg");
+  if (!host) return;
+
+  var canvas = document.createElement("canvas");
+  host.appendChild(canvas);
+  var ctx = canvas.getContext("2d");
+  var GAP = 26, REACH = 210;
+  var w = 0, h = 0, dpr = 1;
+  var tx = 0.7, ty = 0.45, cx = tx, cy = ty, energy = 0, targetEnergy = 0, running = false;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = host.clientWidth; h = host.clientHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, w, h);
+    var mx = cx * w, my = cy * h;
+    var ox = (w % GAP) / 2, oy = (h % GAP) / 2;
+    for (var y = oy; y <= h; y += GAP) {
+      for (var x = ox; x <= w; x += GAP) {
+        var dx = x - mx, dy = y - my;
+        var d = Math.sqrt(dx * dx + dy * dy);
+        var k = d < REACH ? (1 - d / REACH) : 0;
+        k = k * k * (3 - 2 * k) * energy;
+        // Dots near the cursor lean slightly away from it.
+        var push = k * 6 / (d || 1);
+        var px = x + dx * push, py = y + dy * push;
+        var r = 0.9 + k * 1.5;
+        var g = Math.round(255 - k * 168), b = Math.round(255 - k * 168);
+        ctx.fillStyle = "rgba(255," + g + "," + b + "," + (0.09 + k * 0.7) + ")";
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, 6.2832);
+        ctx.fill();
+      }
+    }
+  }
+
+  function tick() {
+    cx += (tx - cx) * 0.12;
+    cy += (ty - cy) * 0.12;
+    energy += (targetEnergy - energy) * 0.08;
+    desk.style.setProperty("--mx", cx * 100 + "%");
+    desk.style.setProperty("--my", cy * 100 + "%");
+    desk.style.setProperty("--px", (cx - 0.5) * 20);
+    desk.style.setProperty("--py", (cy - 0.5) * 14);
+    draw();
+    if (Math.abs(tx - cx) + Math.abs(ty - cy) + Math.abs(targetEnergy - energy) > 0.001) requestAnimationFrame(tick);
+    else running = false;
+  }
+  function kick() { if (!running) { running = true; requestAnimationFrame(tick); } }
+
+  resize();
+  window.addEventListener("resize", resize);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  desk.addEventListener("pointermove", function (e) {
+    var b = desk.getBoundingClientRect();
+    tx = (e.clientX - b.left) / b.width;
+    ty = (e.clientY - b.top) / b.height;
+    targetEnergy = 1;
+    kick();
+  });
+  desk.addEventListener("pointerleave", function () { targetEnergy = 0; kick(); });
+})();
+
+/* ---------- Newsletter: posts the email into the enquiry Google Form ---------- */
+(function () {
+  "use strict";
+  var form = document.querySelector(".news__form");
+  if (!form) return;
+  var input = form.querySelector(".news__input");
+  var btn = form.querySelector(".news__btn");
+  var idle = btn.querySelector(".news__idle");
+  var busy = btn.querySelector(".news__busy");
+  var done = form.parentElement.querySelector(".news__done");
+  var ENDPOINT = "https://docs.google.com/forms/d/e/1FAIpQLSejjOl4pe0uux4EFgA-422cIIHpvoisIeId5vv1sS0zmfvwCQ/formResponse";
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = (input.value || "").trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { input.focus(); return; }
+    btn.disabled = true;
+    idle.hidden = true;
+    busy.hidden = false;
+    var body = new FormData();
+    body.append("entry.147453066", v);
+    fetch(ENDPOINT, { method: "POST", mode: "no-cors", body: body })
+      .catch(function () { /* opaque response either way */ })
+      .then(function () {
+        form.hidden = true;
+        if (done) done.hidden = false;
+      });
+  });
 })();
