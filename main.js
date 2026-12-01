@@ -989,19 +989,25 @@
   applyLang(readLang());
 })();
 
-/* ---------- 05 The China Desk: dot field that wakes under the cursor ---------- */
+/* ---------- 05 The China Desk: dot field that wakes under the cursor ----------
+   At rest the glow drifts on its own (so touch visitors, who never hover, still
+   see it breathe); a live pointer takes over the target point and pushes the
+   dots to full brightness until it leaves. */
 (function () {
   "use strict";
   var desk = document.querySelector(".desk");
   var host = desk && desk.querySelector(".desk__bg");
   if (!host) return;
 
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var canvas = document.createElement("canvas");
   host.appendChild(canvas);
   var ctx = canvas.getContext("2d");
-  var GAP = 26, REACH = 210;
+  var GAP = 27, REACH = 220;
   var w = 0, h = 0, dpr = 1;
-  var tx = 0.7, ty = 0.45, cx = tx, cy = ty, energy = 0, targetEnergy = 0, running = false;
+  var cx = 0.6, cy = 0.42, energy = reduced ? 0.22 : 0;
+  var hovering = false, hx = cx, hy = cy;
+  var running = false;
 
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1013,15 +1019,23 @@
 
   function draw() {
     ctx.clearRect(0, 0, w, h);
+    if (energy < 0.004) return;
     var mx = cx * w, my = cy * h;
     var ox = (w % GAP) / 2, oy = (h % GAP) / 2;
-    for (var y = oy; y <= h; y += GAP) {
-      for (var x = ox; x <= w; x += GAP) {
+    // Only the grid cells within reach of the glow can ever be visible —
+    // skip the rest of the canvas instead of testing every dot on screen.
+    var left = Math.max(ox, mx - REACH), right = Math.min(w, mx + REACH);
+    var top = Math.max(oy, my - REACH), bottom = Math.min(h, my + REACH);
+    var xStart = ox + Math.floor((left - ox) / GAP) * GAP;
+    var yStart = oy + Math.floor((top - oy) / GAP) * GAP;
+    for (var y = yStart; y <= bottom; y += GAP) {
+      for (var x = xStart; x <= right; x += GAP) {
         var dx = x - mx, dy = y - my;
         var d = Math.sqrt(dx * dx + dy * dy);
         var k = d < REACH ? (1 - d / REACH) : 0;
         k = k * k * (3 - 2 * k) * energy;
-        // Dots near the cursor lean slightly away from it.
+        if (k < 0.01) continue;
+        // Dots near the glow lean slightly away from its centre.
         var push = k * 6 / (d || 1);
         var px = x + dx * push, py = y + dy * push;
         var r = 0.9 + k * 1.5;
@@ -1034,32 +1048,52 @@
     }
   }
 
-  function tick() {
-    cx += (tx - cx) * 0.12;
-    cy += (ty - cy) * 0.12;
-    energy += (targetEnergy - energy) * 0.08;
+  // The idle point wanders in a slow, irregular loop until a pointer arrives.
+  function idleTarget(t) {
+    var a = t * 0.00013, b = t * 0.00009 + 1.7;
+    return { x: 0.58 + Math.sin(a) * 0.24, y: 0.42 + Math.sin(b) * 0.16 };
+  }
+
+  // Eases scale with elapsed time rather than frame count, so the motion
+  // reads the same on a 60Hz and a 120Hz display (and doesn't lurch after
+  // the tab was backgrounded and rAF paused for a while).
+  var lastTs = 0;
+  function tick(ts) {
+    var dt = lastTs ? Math.min(ts - lastTs, 50) : 16.6667;
+    lastTs = ts;
+    var f = dt / 16.6667;
+    var target = hovering ? { x: hx, y: hy } : idleTarget(ts);
+    var targetEnergy = hovering ? 1 : 0.26;
+    var posRate = 1 - Math.pow(1 - (hovering ? 0.14 : 0.035), f);
+    var energyRate = 1 - Math.pow(1 - 0.05, f);
+    cx += (target.x - cx) * posRate;
+    cy += (target.y - cy) * posRate;
+    energy += (targetEnergy - energy) * energyRate;
     desk.style.setProperty("--mx", cx * 100 + "%");
     desk.style.setProperty("--my", cy * 100 + "%");
     desk.style.setProperty("--px", (cx - 0.5) * 20);
     desk.style.setProperty("--py", (cy - 0.5) * 14);
     draw();
-    if (Math.abs(tx - cx) + Math.abs(ty - cy) + Math.abs(targetEnergy - energy) > 0.001) requestAnimationFrame(tick);
-    else running = false;
+    if (!document.hidden) requestAnimationFrame(tick); else running = false;
   }
   function kick() { if (!running) { running = true; requestAnimationFrame(tick); } }
 
   resize();
   window.addEventListener("resize", resize);
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
+  if (reduced) { draw(); return; }
+
+  kick();
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) kick(); });
+
+  desk.addEventListener("pointerenter", function () { hovering = true; kick(); });
   desk.addEventListener("pointermove", function (e) {
     var b = desk.getBoundingClientRect();
-    tx = (e.clientX - b.left) / b.width;
-    ty = (e.clientY - b.top) / b.height;
-    targetEnergy = 1;
-    kick();
+    hx = (e.clientX - b.left) / b.width;
+    hy = (e.clientY - b.top) / b.height;
+    hovering = true;
   });
-  desk.addEventListener("pointerleave", function () { targetEnergy = 0; kick(); });
+  desk.addEventListener("pointerleave", function () { hovering = false; });
 })();
 
 /* ---------- Newsletter: posts the email into the enquiry Google Form ---------- */
