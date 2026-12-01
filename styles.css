@@ -22,8 +22,11 @@
   --wrap: 1280px;
   --gutter: clamp(20px, 4vw, 48px);
   --sec: clamp(96px, 12vw, 168px);
-  /* Starts with inertia, settles long — mass, not snap */
+  /* Starts with inertia, settles long — mass, not snap. For passive, scroll-driven motion. */
   --ease: cubic-bezier(.33, 0, .12, 1);
+  /* Moves the instant you touch it, settles without overshoot. For things a cursor triggers —
+     a hover should answer immediately, not wind up first. */
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
   --tick-h: 68px;
 }
 
@@ -129,8 +132,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat;
   transition: background-size .35s var(--ease);
 }
-.link::after { content: "→"; transition: transform .3s var(--ease); }
-.link:hover::after { transform: translateX(2px); }
+.link::after { content: "→"; transition: transform .28s var(--ease-out); }
+.link:hover::after { transform: translateX(3px); }
 .link--light { color: var(--white); }
 
 /* ---------- Nav ---------- */
@@ -160,7 +163,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .menu a:not(.menu__cta)::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 1px;
   background: var(--coral); transform: scaleX(0); transform-origin: left;
-  transition: transform .3s var(--ease);
+  transition: transform .28s var(--ease-out);
 }
 .menu a:not(.menu__cta):hover::after { transform: scaleX(1); }
 .menu__cta {
@@ -223,13 +226,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
     width: max(130%, 120px); aspect-ratio: 1; border-radius: 50%;
     background: var(--white);
     transform: translate(-50%, 100%) scale(.5);
-    transition: transform .5s var(--ease);
+    transition: transform .45s var(--ease-out);
   }
   .menu a:hover::before, .menu a:focus-visible::before { transform: translate(-50%, 34%) scale(1); }
   /* Label roll: the label slides up and its shadow copy (in the fill colour's ink) slides in. */
   .menu a > .i18n {
     text-shadow: 0 38px 0 var(--navy);
-    transition: opacity .18s ease, transform .5s var(--ease);
+    transition: opacity .18s ease, transform .45s var(--ease-out);
   }
   .menu a:hover > .i18n, .menu a:focus-visible > .i18n { transform: translateY(-38px); }
   .menu a:not(.menu__cta)::after { display: none; }
@@ -402,7 +405,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .city__img img {
   width: 100%; height: 100%; object-fit: cover;
   filter: saturate(.85) contrast(1.05);
-  transition: transform 1.2s var(--ease);
+  transition: transform 1s var(--ease-out);
 }
 .city:hover .city__img img { transform: scale(1.025); }
 .city figcaption {
@@ -501,7 +504,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .event__img { position: absolute; inset: 0; }
 .event:not(.event--wide) { aspect-ratio: 4 / 3; }
 .event--wide { min-height: 100%; }
-.event__img img { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(1.03); transition: transform 1.2s var(--ease); }
+.event__img img { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(1.03); transition: transform 1s var(--ease-out); }
 .event:hover .event__img img { transform: scale(1.055); }
 .event::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
@@ -594,7 +597,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   -webkit-backdrop-filter: saturate(140%) blur(12px); backdrop-filter: saturate(140%) blur(12px);
   transition: background-color .4s var(--ease), color .4s var(--ease);
 }
-.nav__back::before { content: "←"; transition: transform .3s var(--ease); }
+.nav__back::before { content: "←"; transition: transform .28s var(--ease-out); }
 .nav__back:hover { background: var(--white); color: var(--navy); }
 .nav__back:hover::before { transform: translateX(-3px); }
 
@@ -755,6 +758,11 @@ legend.field__label { margin-bottom: 10px; } /* a legend sits outside the fields
 /* Membership: the skyline pulls back as the section arrives, the copy rises over it */
 .membership__media img { scale: calc(1 + max(0, .62 - var(--fx)) * .32 * var(--amp)); }
 .membership__body { translate: 0 calc((.5 - var(--fx)) * 64px * var(--amp)); }
+
+/* Photo grids: each print arrives a beat after the last, not as one block */
+.js-motion .cities .city:nth-child(2) { transition-delay: .1s; }
+.js-motion .events__grid .event:nth-child(2) { transition-delay: .08s; }
+.js-motion .events__grid .event:nth-child(3) { transition-delay: .16s; }
 
 /* Executive board: officers arrive one after another */
 .js-motion .eboard .officer { opacity: 0; transform: translateY(12px); transition: opacity .9s var(--ease), transform .9s var(--ease); }
