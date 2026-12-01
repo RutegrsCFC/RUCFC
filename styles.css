@@ -917,5 +917,8 @@ legend.field__label { margin-bottom: 10px; } /* a legend sits outside the fields
   transition: background .3s var(--ease);
 }
 .news__btn:hover { background: var(--navy-deep); }
+.news__btn:active { background: var(--navy-deep); transform: translateY(1px); }
+.news__btn:disabled { cursor: default; opacity: .72; }
+.news__btn:focus-visible { outline-offset: -2px; }
 .news__done { font-family: var(--display); font-weight: 600; font-size: 18px; letter-spacing: -0.01em; }
 @media (max-width: 860px) { .news__inner { grid-template-columns: 1fr; } }
